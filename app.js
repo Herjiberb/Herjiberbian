@@ -27,15 +27,16 @@ function home0(){const cl=S.last==day(),st=streak(),n=cl?st:st,next=(cl?st:st)%7
  return `<div class="card"><div class="row"><div><div class="tag">Unit ${ui+1}</div><h2>${u.title}</h2></div>${ok?'':ic('lock')}<span class="m sp">${d}/${u.lessons.length}</span></div>${bar(d/u.lessons.length*100)}${u.lessons.map((l,i)=>{const o=ok&&open(u,i),c=S.cl[l.id]||{},p=plate(c.best||0);
  return `<button class="les ${o?'':'lock'} ${c.done?'done':''}" data-a="start" data-v="${l.id}"><span class="ico">${ic(o?TI[l.type]:'lock')}</span><span><b>${l.title}</b><br><span class="tag">${l.type}${l.type=='test'?' · pass 80%':''}${c.best?' · best '+c.best+'%':''}</span></span>${p?`<span class="sp plate ${p}">${ic('plate')}</span>`:''}</button>`}).join('')}</div>`}).join('')}
 function words(l){return[...new Set(l.flatMap(x=>x.words||[]))]}
-function gen(ls,n,weak){let ws=words(ls),ss=ls.flatMap(x=>x.sent||[]);if(weak){ws=ws.sort((a,b)=>(S.w[a]||0)-(S.w[b]||0)).slice(0,6);ss=sh(ss)}
- const pool=[...new Set([...ws,...sh(Object.keys(W)).slice(0,6)])],q=[];
+let KN=null;function known(l){const s=new Set();for(const u of U){for(const x of u.lessons){(x.words||[]).forEach(w=>s.add(w));if(x==l)return s}}return s}
+function gen(ls,n,weak){let ws=words(ls),ss=ls.flatMap(x=>x.sent||[]);if(KN)ss=ss.filter(x=>x[1].split(' ').every(w=>KN.has(w)||!W[w]));const kk=Object.keys(W).filter(x=>!KN||KN.has(x));if(weak){ws=ws.sort((a,b)=>(S.w[a]||0)-(S.w[b]||0)).slice(0,6);ss=sh(ss)}
+ const pool=[...new Set([...ws,...sh(kk).slice(0,6)])],q=[];
  ws.forEach(h=>{const en=W[h],d=sh(pool.filter(x=>W[x]!=en)).slice(0,3);q.push(Math.random()<.5?{k:'mc',p:`How do you say “${en}”?`,a:h,o:sh([h,...d]),tag:'vocab',w:[h]}:{k:'mc',p:`What does “${h}” mean?`,a:en,o:sh([en,...d.map(x=>W[x])]),tag:'vocab',w:[h]})});
- ss.forEach(([en,hj,tag])=>{const t=hj.split(' ');q.push({k:'b',p:`Build: ${en}`,a:t,o:sh([...new Set([...t,...sh(Object.keys(W)).filter(x=>!t.includes(x)).slice(0,2)])]),tag,w:t});
+ ss.forEach(([en,hj,tag])=>{const t=hj.split(' ');q.push({k:'b',p:`Build: ${en}`,a:t,o:sh([...new Set([...t,...sh(kk).filter(x=>!t.includes(x)).slice(0,2)])]),tag,w:t});
   if(ss.length>3&&Math.random()<.4)q.push({k:'mc',p:hj,a:en,o:sh([en,...sh(ss.filter(x=>x[0]!=en)).slice(0,3).map(x=>x[0])]),tag,w:t,hj:1})});
  return sh(q).slice(0,n)}
 function start(id){const[u,l]=L(id);if(!open(u,u.lessons.indexOf(l))||(U.indexOf(u)&&!done(U[U.indexOf(u)-1].lessons.at(-1).id)))return toast('Locked. Finish the earlier lessons first.');
  const prev=u.lessons.slice(0,u.lessons.indexOf(l)).filter(x=>x.type!='retake'&&x.type!='test'),all=u.lessons.filter(x=>x.type!='retake'&&x.type!='test');
- let qs,sl=[];if(l.type=='test')qs=gen(all,12);else if(l.type=='retake')qs=gen(all.filter(x=>done(x.id)||x==all[0]),10,1);else{qs=gen([l],l.type=='tutorial'?7:8);sl=(l.slides||[]).slice();if(l.words)sl.push({h:'New words',w:l.words})}
+ KN=known(l);let qs,sl=[];if(l.type=='test')qs=gen(all,12);else if(l.type=='retake')qs=gen(all.filter(x=>done(x.id)||x==all[0]),10,1);else{qs=gen([l],l.type=='tutorial'?7:8);sl=(l.slides||[]).slice();if(l.words)sl.push({h:'New words',w:l.words})}
  R={u,l,qs,sl,si:0,i:0,ok:0,miss:0};draw()}
 function refine(){const ls=U.flatMap(u=>u.lessons.filter(l=>done(l.id)&&l.type!='retake'&&l.type!='test'));if(!ls.length)return `<h1>Refinery</h1><div class="card">The refinery throws random questions from everything you have completed. Finish a lesson first.</div>`;
  return `<h1>Refinery</h1><div class="card"><p>Ten random questions from every lesson you have finished. Earns XP and trains weak words.</p><button class="btn w" style="margin-top:12px" data-a="ref">Start refining</button></div>`}
@@ -69,7 +70,7 @@ const V={home,refine,mastery,profile,settings};
 function render(){R=null;const r=location.hash.slice(2)||'home';$('#main').innerHTML=(V[r]||home)();mode();window.scrollTo(0,0)}
 const A={menu(){desk()?(S.set.exp=!S.set.exp,save()):mx=!mx;mode()},
  claim(){if(S.last==day())return;S.streak=(S.last==day(-1)?S.streak:0)+1;const r=RW[(S.streak-1)%7];S.last=day();S.coins+=r;S.xp+=r;save();toast(`+${r} coins and XP`);render()},
- start:id=>start(id),ref(){const ls=U.flatMap(u=>u.lessons.filter(l=>done(l.id)&&l.type!='retake'&&l.type!='test'));R={u:null,l:{type:'refinery',title:'Refinery',ls},qs:gen(ls,10),sl:[],si:0,i:0,ok:0,miss:0};draw()},
+ start:id=>start(id),ref(){const ls=U.flatMap(u=>u.lessons.filter(l=>done(l.id)&&l.type!='retake'&&l.type!='test'));KN=null;R={u:null,l:{type:'refinery',title:'Refinery',ls},qs:gen(ls,10),sl:[],si:0,i:0,ok:0,miss:0};draw()},
  next(){R.si++;draw()},quit:render,cont(){R.i++;draw()},again(){R.u?start(R.l.id):A.ref()},
  mc(v){const q=R.qs[R.i],b=[...document.querySelectorAll('.opt')];if($('#fb').innerHTML)return;const c=q.o[v]==q.a;b.forEach((x,i)=>{if(q.o[i]==q.a)x.classList.add('ok');else if(i==v)x.classList.add('no')});ans(c)},
  tile(v){const q=R.qs[R.i];pk.push(+v);$('#t'+v).classList.add('used');rs()},
